@@ -1,19 +1,38 @@
 const express = require("express");
 const axios = require("axios");
 const cors = require("cors");
-const bodyParser = require("body-parser");
 require("dotenv").config();
 
 const app = express();
+
 app.use(cors());
-app.use(bodyParser.json());
+app.use(express.json());
 app.use(express.static("public"));
+
+/* =========================
+   TEST ROUTE (IMPORTANT)
+========================= */
+app.get("/", (req, res) => {
+  res.send("🚀 iPhone Store Kenya Backend is Running!");
+});
 
 /* =========================
    MPESA STK PUSH ROUTE
 ========================= */
 app.post("/stkpush", async (req, res) => {
   const { phone, amount } = req.body;
+
+  // Check if required environment variables exist
+  if (
+    !process.env.SHORTCODE ||
+    !process.env.PASSWORD ||
+    !process.env.TIMESTAMP ||
+    !process.env.ACCESS_TOKEN
+  ) {
+    return res.status(500).json({
+      error: "Missing required environment variables for M-Pesa"
+    });
+  }
 
   try {
     const response = await axios.post(
@@ -27,7 +46,7 @@ app.post("/stkpush", async (req, res) => {
         PartyA: phone,
         PartyB: process.env.SHORTCODE,
         PhoneNumber: phone,
-        CallBackURL: "https://yourdomain.com/callback",
+        CallBackURL: process.env.CALLBACK_URL || "https://example.com/callback",
         AccountReference: "iPhone Store",
         TransactionDesc: "iPhone Purchase"
       },
@@ -40,10 +59,17 @@ app.post("/stkpush", async (req, res) => {
 
     res.json(response.data);
   } catch (error) {
-    res.status(500).json(error.response?.data || error.message);
+    res.status(500).json({
+      error: error.response?.data || error.message
+    });
   }
 });
 
-app.listen(5000, () => {
-  console.log("🔥 Server running on http://localhost:5000");
+/* =========================
+   START SERVER (RENDER FIX)
+========================= */
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`🔥 Server running on port ${PORT}`);
 });
